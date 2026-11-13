@@ -1,0 +1,62 @@
+### 1. Discover the server (replaces the old initialize handshake)
+POST http://localhost:8080/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: server/discover
+
+{
+  "jsonrpc": "2.0", "id": 1, "method": "server/discover",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {},
+      "io.modelcontextprotocol/clientInfo": { "name": "http-client", "version": "1.0" }
+    }
+  }
+}
+
+### 2. Order a latte without size or milk. The server answers with a form (input_required).
+POST http://localhost:8080/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: order-coffee
+
+{
+  "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+  "params": {
+    "name": "order-coffee",
+    "arguments": { "drink": "Latte" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } },
+      "io.modelcontextprotocol/clientInfo": { "name": "http-client", "version": "1.0" }
+    }
+  }
+}
+
+### 3. Send the same call again, with the answers. The order goes through.
+POST http://localhost:8080/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: order-coffee
+
+{
+  "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+  "params": {
+    "name": "order-coffee",
+    "arguments": { "drink": "Latte" },
+    "inputResponses": {
+      "details": { "action": "accept", "content": { "size": "Large", "milk": "Oat" } }
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } },
+      "io.modelcontextprotocol/clientInfo": { "name": "http-client", "version": "1.0" }
+    }
+  }
+}

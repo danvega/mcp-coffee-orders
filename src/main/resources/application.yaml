@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: mcp-coffee-orders
+  ai:
+    mcp:
+      server:
+        name: coffee-orders
+        version: 1.0.0
+        # Serve the MCP 2026-07-28 revision: no sessions, no initialize handshake
+        protocol: MODERN
