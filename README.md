@@ -6,7 +6,7 @@ It runs on the new MCP 2026-07-28 protocol. There are no sessions and no `initia
 
 ## Tested with
 
-Java 25, Spring Boot 4.2.0-RC2, Spring AI 2.1.0-RC2 (MCP Java SDK 2.2.0-M2). Client: Claude Code 2.1.317.
+Java 25, Spring Boot 4.2.0, Spring AI 2.1.0 (MCP Java SDK 2.2.0). Client: Claude Code 2.1.329.
 
 ## What you need
 
@@ -47,6 +47,40 @@ Open [requests.http](requests.http) in IntelliJ and run the three requests in or
 
 Each request carries the protocol version, the client's capabilities and the client info in `params._meta`, plus a few `Mcp-*` headers. That's how a server with no sessions knows who it's talking to.
 
+## Run two instances
+
+This is the reason the protocol dropped sessions. With no session to remember, any instance can answer any call. You don't need sticky sessions on your load balancer.
+
+Build the jar, then start two copies in two terminals:
+
+```bash
+./mvnw package
+```
+
+```bash
+java -jar target/mcp-coffee-orders-0.0.1-SNAPSHOT.jar --server.port=8080
+```
+
+```bash
+java -jar target/mcp-coffee-orders-0.0.1-SNAPSHOT.jar --server.port=8081
+```
+
+Run requests 4 and 5 in [requests.http](requests.http). The form comes from 8081 and the answers go to 8080. The order goes through, because the retry carries everything the server needs: the arguments, the answers and the client's capabilities.
+
+### Compare with the old protocol
+
+The same jar can run the old 2025-11-25 protocol, which uses sessions. Start two more copies:
+
+```bash
+java -jar target/mcp-coffee-orders-0.0.1-SNAPSHOT.jar --server.port=8082 --spring.ai.mcp.server.protocol=STREAMABLE
+```
+
+```bash
+java -jar target/mcp-coffee-orders-0.0.1-SNAPSHOT.jar --server.port=8083 --spring.ai.mcp.server.protocol=STREAMABLE
+```
+
+Run [old-protocol.http](old-protocol.http). You open a session on 8082 and list the tools there. Then you send the same call with the same session id to 8083. It answers 404 "Session not found", because only 8082 knows that session.
+
 ## How the order tool works
 
 The `order-coffee` tool in [CoffeeTools.java](src/main/java/dev/danvega/coffee/CoffeeTools.java) can end three ways:
@@ -67,8 +101,8 @@ The tool returns `CallToolOutcome` instead of `String`. That's what lets one met
 
 ## Good to know
 
-- Spring AI 2.1.0-RC2 is a release candidate. The modern protocol only works with the sync API (`type: ASYNC` fails at startup).
+- The Spring AI docs still mark the modern server as "not considered stable yet". This demo uses the sync API.
 - A server in `MODERN` mode only speaks 2026-07-28. A client that sends `initialize` gets HTTP 400.
 - In headless mode (`claude -p`) Claude Code can't show the form. It answers "cancel", so the order is cancelled.
-- At startup you'll see a warning that `HmacRequestStateCodec` has no key. This demo doesn't use request state, so it's safe to ignore here. If you run more than one instance and use request state, set `spring.ai.mcp.server.modern.request-state-secret`.
-- Orders live in memory and the order number resets when the app restarts. This is demo code, not a real shop.
+- At startup you'll see a warning that `HmacRequestStateCodec` has no key. This demo doesn't use request state, so it's safe to ignore, even with two instances. If your tool does use request state, give every instance the same `spring.ai.mcp.server.modern.request-state-secret`. Otherwise a retry has to go back to the instance that asked.
+- Orders live in memory, so each instance counts its own order numbers. Both instances hand out Order #1. The protocol is stateless, but your app's data still needs a shared store like a database. This is demo code, not a real shop.

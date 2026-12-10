@@ -60,3 +60,53 @@ Mcp-Name: order-coffee
     }
   }
 }
+
+### ---------------------------------------------------------------
+### Two instances. No sessions means any instance can answer any call.
+### Start one on 8080 and one on 8081 (see the README), then run 4 and 5.
+### The form comes from 8081 and the answer goes to 8080. It still works.
+
+### 4. Order a latte on 8081. It asks for size and milk.
+POST http://localhost:8081/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: order-coffee
+
+{
+  "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+  "params": {
+    "name": "order-coffee",
+    "arguments": { "drink": "Latte" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } },
+      "io.modelcontextprotocol/clientInfo": { "name": "http-client", "version": "1.0" }
+    }
+  }
+}
+
+### 5. Send the answers to 8080 instead. The order goes through.
+POST http://localhost:8080/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: order-coffee
+
+{
+  "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+  "params": {
+    "name": "order-coffee",
+    "arguments": { "drink": "Latte" },
+    "inputResponses": {
+      "details": { "action": "accept", "content": { "size": "Large", "milk": "Oat" } }
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } },
+      "io.modelcontextprotocol/clientInfo": { "name": "http-client", "version": "1.0" }
+    }
+  }
+}
