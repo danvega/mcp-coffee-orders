@@ -1,6 +1,6 @@
 # MCP Coffee Orders
 
-A small coffee shop MCP server. Ask your AI assistant to order a latte. If you didn't say a size or milk, the server asks you with a form.
+A small coffee shop MCP server. Ask your AI assistant to order a latte. The server asks you for the size and milk with a form.
 
 It runs on the new MCP 2026-07-28 protocol. There are no sessions and no `initialize` handshake. When the server needs more input, it doesn't hold a connection open. It answers "input required", and the client sends the same call again with your answers.
 
@@ -42,7 +42,7 @@ Order #1: Large Latte with oat milk, $4.50. Ready in 5 minutes.
 Open [requests.http](requests.http) in IntelliJ and run the three requests in order:
 
 1. `server/discover` tells you what the server can do. It replaces `initialize`.
-2. `order-coffee` without a size or milk returns `"resultType": "input_required"` with a form.
+2. `order-coffee` returns `"resultType": "input_required"` with a form for the size and milk.
 3. The same call with `inputResponses` places the order.
 
 Each request carries the protocol version, the client's capabilities and the client info in `params._meta`, plus a few `Mcp-*` headers. That's how a server with no sessions knows who it's talking to.
@@ -81,21 +81,43 @@ java -jar target/mcp-coffee-orders-0.0.1-SNAPSHOT.jar --server.port=8083 --sprin
 
 Run [old-protocol.http](old-protocol.http). You open a session on 8082 and list the tools there. Then you send the same call with the same session id to 8083. It answers 404 "Session not found", because only 8082 knows that session.
 
+## Which protocol?
+
+`spring.ai.mcp.server.protocol` has four values. The default is `STREAMABLE`.
+
+| Protocol | What it is | Clients |
+| --- | --- | --- |
+| `SSE` | The first HTTP transport. Deprecated. `GET /sse` gives you a `/mcp/message?sessionId=...` URL to post to. | The oldest ones |
+| `STREAMABLE` | Streamable HTTP with sessions. `initialize` returns an `Mcp-Session-Id`, and the server can call the client back (forms, sampling, notifications). Scaling out needs sticky sessions. | Today's clients |
+| `STATELESS` | The same older protocol with no session. Any instance can answer, but the server can't call the client back. | Today's clients |
+| `MODERN` | The 2026-07-28 spec. No sessions, and the server can still ask the user, with ask and retry. Not stable yet. | New clients only |
+
+So should you always pick `MODERN`? Not yet. Your clients decide, not your server. A `MODERN` server only speaks the new spec, and an older client gets HTTP 400. Here's a simple rule:
+
+- New server, and your clients speak 2026-07-28? Use `MODERN`.
+- Clients on the older spec? Stay on `STREAMABLE`, the default.
+- Need to scale out, and your tools never ask the user anything? Use `STATELESS`.
+- Use `SSE` only for an old client that needs it.
+
+Plain tools work on all four. `get-menu` returns its menu whichever protocol you pick. Only a tool that asks ties you to `MODERN`. `order-coffee` takes a `McpModernSyncRequestContext`, which only `MODERN` provides. On the other three it returns an error, because the context is null.
+
 ## How the order tool works
 
-The `order-coffee` tool in [CoffeeTools.java](src/main/java/dev/danvega/coffee/CoffeeTools.java) can end three ways:
+The `order-coffee` tool in [CoffeeTools.java](src/main/java/dev/danvega/coffee/CoffeeTools.java) takes only the drink. It can end four ways:
 
 | Situation | What the tool returns |
 | --- | --- |
-| Size or milk is missing | An `InputRequiredResult` with a form for the missing fields |
+| The first call | An `InputRequiredResult` with a form for the size and milk |
 | The client sends the call again with answers | The order |
-| The client can't show forms | The order, with Medium and Whole milk as defaults |
+| The user declines the form | "Your order is cancelled" |
+| The client can't show forms | Nothing. The SDK stops the call with a "Missing required client capability" error |
 
-The tool returns `CallToolOutcome` instead of `String`. That's what lets one method return either a normal result or an `InputRequiredResult`.
+The tool returns `CallToolOutcome` instead of `String`. That's what lets one method return either a normal result or an `InputRequiredResult`. `requiredCapabilities = McpClientCapability.ELICITATION_FORM` on `@McpTool` tells the SDK that only clients that can show forms may call it, so the tool doesn't need its own check.
 
 ## Where to look
 
-- [CoffeeTools.java](src/main/java/dev/danvega/coffee/CoffeeTools.java) has the `get-menu` and `order-coffee` tools.
+- [CoffeeTools.java](src/main/java/dev/danvega/coffee/CoffeeTools.java) has the `get-menu` and `order-coffee` tools. This is the MCP part.
+- [CoffeeShop.java](src/main/java/dev/danvega/coffee/CoffeeShop.java) has the menu, the orders and the form. It knows nothing about MCP.
 - [application.yaml](src/main/resources/application.yaml) turns on the new protocol with `protocol: MODERN`.
 - [CoffeeToolsTest.java](src/test/java/dev/danvega/coffee/CoffeeToolsTest.java) tests each way an order can go.
 

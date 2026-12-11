@@ -16,7 +16,7 @@ Mcp-Method: server/discover
   }
 }
 
-### 2. Order a latte without size or milk. The server answers with a form (input_required).
+### 2. Order a latte. The server answers with a form for size and milk (input_required).
 POST http://localhost:8080/mcp
 Content-Type: application/json
 Accept: application/json, text/event-stream

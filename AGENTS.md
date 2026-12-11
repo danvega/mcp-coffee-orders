@@ -18,11 +18,11 @@ This is a beginner demo of an MCP server on the 2026-07-28 ("modern") protocol w
 ## Rules
 
 1. Keep it beginner friendly. Prefer plain code over clever code. No extra layers (services, repositories, interfaces) unless the demo needs them.
-2. Keep the app to two main classes: `CoffeeOrdersApplication` and `CoffeeTools`. Ask before adding more.
+2. Keep the app to three main classes: `CoffeeOrdersApplication`, `CoffeeTools` (the MCP tools, which Dan live codes, so keep them short) and `CoffeeShop` (the menu and orders, no MCP types). Ask before adding more.
 3. Don't add dependencies without asking.
 4. Use only MCP classes and methods that exist in Spring AI 2.1.0 and MCP Java SDK 2.2.0. Check the source jars if you are not sure. Don't guess from blog posts or the legacy (pre 2026-07-28) API.
 5. This demo uses the sync API. Don't add async or reactive code.
-6. A tool that asks the user for input returns `CallToolOutcome` and checks `ctx.clientCapabilities()` first, so clients without forms still work.
+6. A tool that asks the user for input returns `CallToolOutcome` and sets `requiredCapabilities = McpClientCapability.ELICITATION_FORM` on `@McpTool`. The SDK then turns away clients without forms, so the tool needs no check of its own. This is a demo, so simple beats a fallback.
 7. Config goes in `application.yaml`, not `.properties`.
 8. Writing (README, comments, commit messages): short sentences, plain words, no em dashes.
 9. Commits: Dan is the only author. No `Co-Authored-By` or other attribution lines. Don't push.
